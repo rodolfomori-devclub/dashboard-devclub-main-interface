@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { JSDOM } from 'jsdom'
 import { build } from 'esbuild'
 
-const COMERCIAL = ['/hub', '/daily-kpis', '/kpi-report', '/daily-checklist', '/results', '/ranking', '/materials', '/sales-links',
+const COMERCIAL = ['/hub', '/daily-kpis', '/kpi-report', '/daily-checklist', '/results', '/comercial/mba', '/ranking', '/materials', '/sales-links',
   '/apoio-vendas', '/manager-notes', '/onboarding/mba', '/onboarding/devclub', '/commissions', '/financial']
 const KEY = 'workspace-nav-groups'
 let runtime, directory, dom, root, mobile = false

@@ -60,7 +60,7 @@ test('outside admin the two goal screens become one Minha meta entry, in place o
   assert.equal(SCREENS.find(screen => screen.path === '/pace').label, 'Ritmo das metas', 'The admin catalog keeps the screen names')
 })
 
-const COMERCIAL = ['/hub', '/daily-kpis', '/kpi-report', '/daily-checklist', '/results', '/ranking', '/materials', '/sales-links',
+const COMERCIAL = ['/hub', '/daily-kpis', '/kpi-report', '/daily-checklist', '/results', '/comercial/mba', '/ranking', '/materials', '/sales-links',
   '/apoio-vendas', '/manager-notes', '/onboarding/mba', '/onboarding/devclub', '/commissions', '/financial']
 
 test('the Comercial group gathers every sales team screen and is the only one that opens and closes', () => {
@@ -95,4 +95,12 @@ test('isPathIn matches a screen and its subpages, never a sibling that shares th
   assert.equal(isPathIn('/apoio-vendas/diagnostico/sessoes', '/apoio-vendas'), true)
   assert.equal(isPathIn('/hubx', '/hub'), false)
   assert.equal(isPathIn('/', '/hub'), false)
+})
+
+test('the MBA sales panel opens with its own permission and never creates a commercial profile', () => {
+  const panel = SCREENS.find(screen => screen.path === '/comercial/mba')
+  assert.deepEqual([panel.permission, panel.label], ['sales-mba', 'Painel de vendas MBA'])
+  assert.equal(isAssignable(panel), true)
+  const workspace = readFileSync(new URL('../src/PrivateWorkspace.jsx', import.meta.url), 'utf8')
+  assert.match(workspace, /\['\/comercial\/mba', 'sales-mba', MbaSales\],/, 'Route without the hub flag')
 })

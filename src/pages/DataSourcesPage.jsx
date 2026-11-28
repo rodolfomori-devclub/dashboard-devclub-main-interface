@@ -9,6 +9,7 @@ const SOURCES = [
   ['asaas','Asaas','Vendas com entrada paga, contratos e recebimentos. A entrada e as parcelas recebidas permanecem separadas do valor contratado.'],
   ['boletex','Boletex','Vendas com entrada confirmada e recebimentos. Boletos apenas emitidos não contam como vendas.'],
   ['hub','Operação comercial','Materiais, metas comerciais, comissões, equipe e histórico do Hub. As vendas manuais e atribuições têm registro de auditoria.'],
+  ['crm','CRM comercial','Painel de vendas MBA: leads, contatos, ligações do Tell, reuniões, no-shows e negócios ganhos, só em agregados. Leitura assinada, sem dados de leads.'],
 ]
 export default function DataSourcesPage() {
   const [status,setStatus] = useState(null), [error,setError] = useState(''), [loading,setLoading] = useState(false)

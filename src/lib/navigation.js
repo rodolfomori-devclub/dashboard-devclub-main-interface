@@ -25,6 +25,7 @@ export const NAVIGATION = [
     { path: '/kpi-report', label: 'Relatórios de KPIs', permission: 'kpi-report', icon: 'ClipboardList' },
     { path: '/daily-checklist', label: 'Checklist', permission: 'daily-checklist', icon: 'CheckCheck' },
     { path: '/results', label: 'Resultados', permission: 'results', icon: 'ChartColumnIncreasing' },
+    { path: '/comercial/mba', label: 'Painel de vendas MBA', permission: 'sales-mba', icon: 'Funnel' },
     { path: '/ranking', label: 'Ranking e TV', permission: 'ranking', icon: 'Trophy' },
     { path: '/materials', label: 'Materiais', permission: 'materials', icon: 'Library' },
     { path: '/sales-links', label: 'Links de venda', permission: 'sales-links', icon: 'Link' },
