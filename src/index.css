@@ -88,6 +88,11 @@
 .workspace-sidebar nav { padding:2px 12px 20px; overflow-y:auto; flex:1; }
 .nav-group { margin-top:18px; }
 .nav-group>p { padding:0 12px; margin-bottom:7px; color:var(--muted); font-size:11px; font-weight:600; }
+.nav-group-toggle { display:flex; align-items:center; justify-content:space-between; gap:8px; width:100%; min-height:32px; padding:0 12px; margin-bottom:3px; border-radius:7px; color:var(--muted); font-size:11px; font-weight:600; text-align:left; }
+.nav-group-toggle:hover { background:var(--surface-subtle); color:var(--text); }
+.nav-group-toggle svg { flex-shrink:0; transition:transform 150ms ease-out; }
+.nav-group-toggle[aria-expanded="false"] svg { transform:rotate(-90deg); }
+.nav-group-toggle.has-active { color:var(--accent); }
 .workspace-navlink { display:flex; align-items:center; gap:10px; padding:9px 12px; min-height:39px; margin:2px 0; border-radius:7px; color:var(--muted); font-size:13px; }
 .workspace-navlink:hover { background:var(--surface-subtle); color:var(--text); }
 .workspace-navlink.active { background:var(--accent-soft); color:var(--accent); font-weight:600; }
