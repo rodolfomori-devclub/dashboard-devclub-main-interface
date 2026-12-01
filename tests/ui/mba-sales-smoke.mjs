@@ -26,24 +26,30 @@ server.stdout.on('data', value => { output = (output + value).slice(-3000) })
 server.stderr.on('data', value => { output = (output + value).slice(-3000) })
 const P1 = '0a000000-0000-4000-8000-000000000001', P2 = 'f0000000-0000-4000-8000-000000000002'
 const metrics = (n, meetings = true) => ({
-  leadsReceived: { leads: 30 * n, deals: 31 * n, imported: n }, leadsContacted: { leads: 40 * n, byMove: 38 * n, byCall: 9 * n, newLeads: { received: 30 * n, contacted: 26 * n }, firstAttempt: { n: 26 * n, medianMinutes: 343, p90Minutes: 2225 } },
-  calls: { attempted: 70 * n, answered: 25 * n, connected: 5 * n, minutes: 12 * n, linked: 20 * n, byStatus: { done: 25 * n, no_answer: 30 * n, failed: 15 * n } },
-  meetings: meetings ? { scheduled: 9 * n, held: 3 * n, noShow: 4 * n, withoutOutcome: n, pending: 3 * n, unscheduled: n } : null,
+  leadsReceived: { leads: 30 * n, deals: 31 * n, imported: n },
+  leadsAttempted: { leads: 40 * n, byMove: 38 * n, byCall: 9 * n, newLeads: { received: 30 * n, contacted: 26 * n }, firstAttempt: { n: 26 * n, medianMinutes: 343, p90Minutes: 2225 } },
+  leadsContacted: { leads: 20 * n, byMove: 18 * n, byCall: 5 * n, newLeads: { received: 30 * n, contacted: 20 * n }, firstAttempt: { n: 20 * n, medianMinutes: 400, p90Minutes: 2400 } },
+  calls: { source: 'threec', attempted: 70 * n, answered: 25 * n, connected: 5 * n, minutes: 12 * n, linked: 20 * n, byStatus: { done: 25 * n, no_answer: 30 * n, failed: 15 * n } },
+  meetings: meetings ? { scheduled: 9 * n, held: 3 * n, noShow: 4 * n, cancelled: 2 * n, withoutOutcome: n, pending: 3 * n, unscheduled: n } : null,
   sales: { won: 2 * n, valueCents: 1250000 * n, valueMissing: 0 },
+  cohort: { received: 30 * n, attempted: 26 * n, contacted: 20 * n, scheduled: 9 * n, held: 3 * n, proposed: 2 * n, won: 2 * n,
+    conversions: Object.fromEntries(Object.entries({ attempt: [30, 26], contact: [26, 20], schedule: [20, 8], attendance: [9, 3], proposal: [3, 2], close: [3, 2], overall: [30, 2] })
+      .map(([key, [eligible, converted]]) => [key, { eligible: eligible * n, converted: converted * n }])) },
 })
-const days = ['2026-11-01', '2026-11-02', '2026-11-03'].map((date, i) => ({ date, leadsReceived: 10 + i, leadsContacted: 12, callsAttempted: 20, meetingsScheduled: 3, meetingsHeld: 1, noShows: 1, salesWon: i }))
-const status = { leadsReceived: 'complete', leadsContacted: 'complete', calls: 'complete', meetings: 'complete', sales: 'complete' }
+const days = ['2026-11-01', '2026-11-02', '2026-11-03'].map((date, i) => ({ date, leadsReceived: 10 + i, leadsAttempted: 12, leadsContacted: 6, callsAttempted: 20, meetingsScheduled: 3, meetingsHeld: 1, noShows: 1, salesWon: i }))
+const status = { leadsReceived: 'complete', leadsAttempted: 'complete', leadsContacted: 'complete', calls: 'complete', meetings: 'complete', sales: 'complete', cohort: 'complete' }
 function panel(url) {
+  const pipelineIds = url.searchParams.get('pipelineIds')?.split(',')
   const common = { generatedAt: '2026-11-27T15:00:00.000Z', cachedAt: '2026-11-27T15:00:00.000Z', period: { since: url.searchParams.get('from'), until: url.searchParams.get('to'), timezone: 'America/Sao_Paulo', days: 3 },
-    pipelines: [{ id: P1, name: 'MBA' }, { id: P2, name: 'MBA - Webinário' }], pipelineRule: 'default_name_prefix_mba',
+    pipelines: [{ id: P1, name: 'MBA' }, { id: P2, name: 'MBA - Webinário' }].filter(p => !pipelineIds || pipelineIds.includes(p.id)), pipelineRule: pipelineIds ? 'explicit' : 'default_name_prefix_mba',
     mapping: { version: 'mba-stage-map-v1', byPipeline: [{ pipelineId: P1, stages: [{ name: 'No-Show', semantic: 'no_show', active: true }], missing: [], unknownStages: [] }] },
-    status, definitions: { meetings: 'Cada entrada em "Reunião agendada" abre uma reunião.' } }
+    status, definitions: { meetings: 'Reuniões da agenda do CRM, com presença ou ausência confirmada.' } }
   const person = (id, name, n, isMe = false) => ({ id, isMe, name, crmRole: 'vendedor', metrics: metrics(n), daily: days })
   if (scenario === 'team' || scenario === 'partial') return { ...common, view: 'team', state: 'ok', totals: metrics(3, scenario !== 'partial'), unassigned: metrics(0), daily: days,
     status: scenario === 'partial' ? { ...status, leadsContacted: 'partial', meetings: 'unavailable' } : status,
     people: [person('p0', 'Ana Vendedora', 2), person('p1', 'Bruno Closer', 1)],
     quality: { meetingsPendingOver7d: 4, receivedWithoutAttempt48h: 27, meetingsWithoutOutcome: 12, unscheduledMeetings: 8, automationMoves: 56, callsUnlinked: 476 },
-    coverage: { humanSignalFrom: '2026-10-11', callsLinkedShare: 0.357, callsAmbiguous: 0, winsUnattributed: 0, salesValueMissing: 0, peopleWithoutVaultIdentity: 0 } }
+    coverage: { humanSignalFrom: '2026-10-11', callsLinkedShare: 0.357, callsAmbiguous: 0, callsUnassigned: 2, unknownContactOutcome: 7, meetingsUnknown: 12, winsUnattributed: 0, salesValueMissing: 0, peopleWithoutVaultIdentity: 0 } }
   const closed = { ...common, view: 'own', totals: null, unassigned: null, daily: [], people: [], quality: null, coverage: null }
   if (scenario === 'own') return { ...closed, state: 'ok', totals: metrics(1), daily: days, people: [person('p0', 'Bruno Closer', 1, true)] }
   return { ...closed, state: scenario }
@@ -87,11 +93,21 @@ try {
   await expect(card('Leads recebidos').locator('.value')).toHaveText('90')
   await expect(card('No-shows').locator('.value')).toHaveText('12')
   await expect(card('No-shows')).toContainText('57,1% das reuniões com desfecho')
-  await expect(card('Leads contatados')).toContainText('mediana 5 h 43 min')
+  await expect(card('Leads com tentativa humana')).toContainText('mediana 5 h 43 min')
+  await expect(card('Leads com contato efetivo').locator('.value')).toHaveText('60')
+  await expect(card('Ligações 3C')).toContainText('conversas com agente')
+  await expect(card('Ligações 3C')).not.toContainText('30 s')
+  await expect(card('Reuniões agendadas')).toContainText('6 canceladas')
+  await expect(page.getByRole('heading', { name: 'Funil da mesma coorte' })).toBeVisible()
+  await expect(page.locator('.mba-funnel').getByText('40%', { exact: false })).toBeVisible()
+  await page.getByText('Como contamos', { exact: true }).click()
+  await expect(page.getByText('Referências externas', { exact: false })).toHaveCount(0)
+  await page.getByText('Como contamos', { exact: true }).click()
   await expect(page.getByRole('rowheader', { name: /Ana Vendedora/ })).toBeVisible()
   await expect(page.getByRole('rowheader', { name: 'Sem responsável' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Exportar', exact: true })).toBeVisible()
   await expect(page.getByText('Movimentações feitas por automação ou IA', { exact: false })).toBeVisible()
+  await expect(page.getByText('Ligações atendidas sem classificação de contato com a pessoa certa')).toBeVisible()
   await expect(page.locator('#workspace-navigation a[href="/comercial/mba"]')).toHaveClass(/active/)
   checks.push('team view: cards, no-show rate, people table, quality strip, menu entry active inside Comercial')
   await page.getByRole('combobox', { name: 'Vendedor', exact: true }).selectOption('p1')
@@ -113,6 +129,16 @@ try {
   await page.getByRole('checkbox', { name: 'MBA - Webinário' }).uncheck()
   await page.getByRole('button', { name: 'Aplicar', exact: true }).click()
   await expect.poll(() => calls.at(-1)).toEqual({ from: '2026-11-01', to: '2026-11-03', pipelineIds: P1 })
+  await expect(page.getByRole('checkbox', { name: 'MBA - Webinário' })).toBeVisible()
+  await expect(page.getByRole('checkbox', { name: 'MBA - Webinário' })).not.toBeChecked()
+  await page.getByRole('checkbox', { name: 'MBA - Webinário' }).check()
+  await page.getByRole('button', { name: 'Aplicar', exact: true }).click()
+  await expect.poll(() => calls.at(-1)).toEqual({ from: '2026-11-01', to: '2026-11-03' })
+  await page.goto(`${base}/comercial/mba?periodo=personalizado&de=2026-11-01&ate=2026-11-03&funis=${P1}`, { waitUntil: 'networkidle' })
+  await expect(page.getByRole('button', { name: 'Todos os funis MBA', exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Todos os funis MBA', exact: true }).click()
+  await expect.poll(() => calls.at(-1)).toEqual({ from: '2026-11-01', to: '2026-11-03' })
+  await expect(page.getByRole('checkbox', { name: 'MBA - Webinário' })).toBeChecked()
   checks.push('funnel selection is sent to the API')
   const pendingDownload = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Exportar', exact: true }).click()

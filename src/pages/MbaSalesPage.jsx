@@ -20,11 +20,17 @@ export default function MbaSalesPage() {
   const requestKey = apiPath(filters)
   const [refresh, setRefresh] = useState(0)
   const [state, setState] = useState({ loading: true, data: null, error: null })
+  const [pipelineOptions, setPipelineOptions] = useState([])
   useEffect(() => {
     const controller = new AbortController()
     setState({ loading: true, data: null, error: null })
     requestApi(requestKey, { signal: controller.signal })
-      .then(data => { if (!controller.signal.aborted) setState({ loading: false, data, error: null }) })
+      .then(data => {
+        if (controller.signal.aborted) return
+        setState({ loading: false, data, error: null })
+        setPipelineOptions(current => data.pipelineRule === 'default_name_prefix_mba' ? data.pipelines
+          : [...new Map([...current, ...data.pipelines].map(pipeline => [pipeline.id, pipeline])).values()])
+      })
       .catch(error => { if (!controller.signal.aborted) setState({ loading: false, data: null, error }) })
     return () => controller.abort()
   }, [requestKey, refresh])
@@ -37,15 +43,15 @@ export default function MbaSalesPage() {
     await exportReport(buildMbaSalesReport(data, filters), format)
   }
   return <div className="hub-page mba-sales-page">
-    <header className="page-heading"><div><h1>Painel de vendas MBA</h1><p>Leads, contatos, ligações, reuniões, no-shows e vendas ganhas do time do MBA, direto do CRM.</p></div>
+    <header className="page-heading"><div><h1>Painel de vendas MBA</h1><p>Tentativas, contatos efetivos, ligações 3C, reuniões e conversões do time do MBA.</p></div>
       <div className="mba-actions">
         {team && <ExportMenu disabled={state.loading || !data} onExport={exportFiltered} />}
         <button className="button button-primary" disabled={state.loading} onClick={() => setRefresh(value => value + 1)}><RefreshCw size={16} aria-hidden="true" />{state.loading ? 'Consultando…' : 'Atualizar'}</button>
       </div></header>
-    <MbaSalesFilters filters={filters} today={today} pipelines={data?.pipelines ?? []} people={team ? data.people.map(p => ({ id: p.id, name: p.name })) : null} onApply={apply} onPerson={choosePerson} />
+    <MbaSalesFilters filters={filters} today={today} pipelines={pipelineOptions} people={team ? data.people.map(p => ({ id: p.id, name: p.name })) : null} onApply={apply} onPerson={choosePerson} />
     {state.loading && <PageSkeleton />}
     {state.error && <section className="surface-panel empty-state" role="alert"><h2>Consulta indisponível</h2>
-      <p>{[400, 429].includes(state.error.status) ? state.error.message : 'Não foi possível consultar o CRM agora. Nenhum número foi mostrado para não confundir com zero.'}</p>
+      <p>{[400, 429].includes(state.error.status) ? state.error.message : 'Não foi possível consultar as fontes do painel agora. Nenhum número foi mostrado para não confundir com zero.'}</p>
       <div className="flex flex-wrap gap-3 justify-center mt-5"><button className="button" onClick={() => setRefresh(value => value + 1)}>Tentar novamente</button>
         {state.error.status === 400 && <button className="button" onClick={() => setParams({})}>Limpar filtros</button>}</div></section>}
     {data && data.state === 'not_linked' && <section className="surface-panel empty-state"><h2>Seu usuário não está ligado a um vendedor do CRM</h2>
@@ -53,7 +59,7 @@ export default function MbaSalesPage() {
     {data && data.state === 'no_activity' && <section className="surface-panel empty-state"><h2>Nenhuma atividade sua neste período</h2>
       <p>Não há leads, ligações, reuniões ou vendas com você nos funis escolhidos. Tente outro período.</p></section>}
     {data && view.metrics && <>
-      <p className="mba-caption">{dayLabel(data.period.since)} a {dayLabel(data.period.until)}, horário de Brasília · {data.pipelines.map(p => p.name).join(', ')} · Fonte: CRM DevClub
+      <p className="mba-caption">{dayLabel(data.period.since)} a {dayLabel(data.period.until)}, horário de Brasília · {data.pipelines.map(p => p.name).join(', ')} · Fontes: CRM DevClub e 3C
         {view.person ? ` · ${view.person.name}` : team ? ' · Time inteiro' : ' · Seus números'}</p>
       {Object.values(data.status).some(status => status !== 'complete') && <p className="notice">Parte dos números está incompleta neste período. Os cartões marcados e o “Como contamos” explicam o quê.</p>}
       <MbaSalesOverview metrics={view.metrics} daily={view.daily} status={data.status} minimum={view.person || !team ? 10 : 20} today={today} />

@@ -26,9 +26,10 @@ export default function MbaSalesFilters({ filters, today, pipelines, people, onA
         <label>De<input type="date" min="2020-01-01" max={today} value={draft.from} onChange={event => setDraft({ ...draft, from: event.target.value })} required /></label>
         <label>Até<input type="date" min="2020-01-01" max={today} value={draft.to} onChange={event => setDraft({ ...draft, to: event.target.value })} required /></label>
       </>}
-      {pipelines.length > 1 && <fieldset className="mba-pipelines"><legend>Funis</legend>{pipelines.map(p =>
+      {(pipelines.length > 1 || filters.pipelines?.length > 0) && <fieldset className="mba-pipelines"><legend>Funis</legend>{pipelines.map(p =>
         <label key={p.id}><input type="checkbox" checked={selected.includes(p.id)} onChange={() => togglePipeline(p.id)} />{p.name}</label>)}</fieldset>}
       <button className="button" type="submit">Aplicar</button>
+      {filters.pipelines?.length > 0 && <button className="button" type="button" onClick={() => { setError(''); onApply({ ...filters, pipelines: null }) }}>Todos os funis MBA</button>}
       {people && <label>Vendedor<select aria-label="Vendedor" value={filters.person} onChange={event => onPerson(event.target.value)}>
         <option value="">Time inteiro</option>{people.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}
     </form>

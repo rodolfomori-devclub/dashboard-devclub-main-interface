@@ -1,0 +1,75 @@
+name: Validate main release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dashboard-front-master-release
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    if: github.repository == 'rodolfomori-devclub/dashboard-devclub-main-interface' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out the dispatched commit
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: rodolfomori-devclub/dashboard-devclub-main-interface
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+
+      - name: Require the current canonical master
+        run: |
+          test "$GITHUB_REPOSITORY" = 'rodolfomori-devclub/dashboard-devclub-main-interface'
+          test "$GITHUB_REF" = 'refs/heads/master'
+          git fetch --no-tags origin refs/heads/master:refs/remotes/origin/master
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          remote_sha="$(git ls-remote --exit-code origin refs/heads/master | cut -f1)"
+          test "$remote_sha" = "$GITHUB_SHA"
+          test "$(git rev-parse origin/master)" = "$GITHUB_SHA"
+          test -z "$(git status --porcelain)"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '22.23.4'
+          cache: npm
+
+      - name: Install dependencies from the lockfile
+        run: npm ci --no-audit --no-fund
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Test
+        run: npm test
+
+      - name: Install the locked Playwright browser
+        run: npx --no-install playwright install --with-deps chromium
+
+      - name: Check the MBA dashboard in the browser
+        env:
+          UI_ARTIFACTS_DIR: ${{ runner.temp }}/mba-sales-smoke
+        run: node tests/ui/mba-sales-smoke.mjs
+
+      - name: Build the validated frontend
+        run: npm run build -- --outDir "$RUNNER_TEMP/dashboard-front-dist" --emptyOutDir
+
+      - name: Confirm the validated SHA is still master
+        run: |
+          git fetch --no-tags origin refs/heads/master:refs/remotes/origin/master
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          remote_sha="$(git ls-remote --exit-code origin refs/heads/master | cut -f1)"
+          test "$remote_sha" = "$GITHUB_SHA"
+          test "$(git rev-parse origin/master)" = "$GITHUB_SHA"
+          test -z "$(git status --porcelain)"
+          test -f "$RUNNER_TEMP/dashboard-front-dist/index.html"
+          printf 'Validated master: `%s`\n\nLint, tests, MBA browser smoke and build passed. No deploy was performed.\n' "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"

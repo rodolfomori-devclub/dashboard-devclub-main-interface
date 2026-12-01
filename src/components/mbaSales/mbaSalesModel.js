@@ -44,6 +44,8 @@ export function selectView(data, personId) {
   const person = personId && data?.view === 'team' ? data.people.find(p => p.id === personId) : null
   return person ? { metrics: person.metrics, daily: person.daily, person } : { metrics: data?.totals ?? null, daily: data?.daily ?? [], person: null }
 }
+export const hasActivity = metrics => Boolean(metrics && [metrics.leadsReceived.leads, metrics.leadsReceived.imported, metrics.leadsAttempted?.leads,
+  metrics.leadsContacted.leads, metrics.calls.attempted, metrics.sales.won, metrics.cohort?.received, ...Object.values(metrics.meetings ?? {})].some(value => value > 0))
 
 const number = new Intl.NumberFormat('pt-BR')
 const money = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
@@ -62,11 +64,18 @@ export function rate(numerator, denominator, minimum = 20) {
   return denominator < minimum ? { text: `${count(numerator)} de ${count(denominator)}`, small: true, percent } : { text: percent, small: false }
 }
 export const noShowRate = (meetings, minimum) => meetings ? rate(meetings.noShow, meetings.noShow + meetings.held, minimum) : { text: '—', small: false }
+export const cohortRate = (cohort, key, minimum) => rate(cohort?.conversions?.[key]?.converted, cohort?.conversions?.[key]?.eligible, minimum)
 
 export function funnelSteps(metrics) {
   if (!metrics) return []
+  const cohort = metrics.cohort
   return [
-    ['Leads recebidos', metrics.leadsReceived.leads], ['Leads contatados', metrics.leadsContacted.leads],
-    ['Reuniões agendadas', metrics.meetings?.scheduled ?? null], ['Reuniões realizadas', metrics.meetings?.held ?? null], ['Vendas ganhas no CRM', metrics.sales.won],
-  ].map(([label, value]) => ({ label, value }))
+    ['Oportunidades recebidas', 'received', null, ''],
+    ['Com tentativa humana', 'attempted', 'attempt', 'Da entrada à tentativa'],
+    ['Com contato efetivo', 'contacted', 'contact', 'Da tentativa ao contato'],
+    ['Com reunião agendada', 'scheduled', 'schedule', 'Do contato ao agendamento'],
+    ['Com reunião realizada', 'held', 'attendance', 'Do agendamento à realização'],
+    ['Com proposta enviada', 'proposed', 'proposal', 'Da reunião à proposta'],
+    ['Ganhas no CRM', 'won', 'close', 'Da reunião realizada à venda'],
+  ].map(([label, key, conversion, conversionLabel]) => ({ label, value: cohort?.[key] ?? null, conversion, conversionLabel }))
 }
