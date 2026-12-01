@@ -1,0 +1,29 @@
+.mba-sales-page .page-heading > div:first-child { max-width: 760px; }
+.mba-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.mba-filters fieldset { display: flex; flex-wrap: wrap; gap: 6px 14px; border: 0; padding: 0; margin: 0; min-width: 0; flex: 2; }
+.mba-filters legend { font-size: 13px; color: var(--muted); margin-bottom: 6px; padding: 0; }
+.mba-filters fieldset label { flex-direction: row; align-items: center; gap: 7px; min-width: 0; flex: 0 1 auto; color: var(--text); min-height: 40px; }
+.mba-filters fieldset input { width: auto; min-height: 0; }
+.mba-caption { color: var(--muted); font-size: 12px; }
+.mba-card small { font-size: 12px; line-height: 1.5; }
+.mba-card.is-partial { border-color: color-mix(in srgb, var(--warning, #b7791f) 45%, var(--border)); }
+.mba-funnel h2, .mba-team h2, .mba-quality h2 { font-size: 18px; }
+.mba-funnel > p, .mba-team > p, .mba-quality > p { color: var(--muted); font-size: 13px; margin: 6px 0 16px; }
+.mba-funnel ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.mba-funnel li { display: grid; grid-template-columns: minmax(130px, 200px) 1fr minmax(90px, auto); gap: 14px; align-items: center; font-size: 14px; }
+.mba-funnel li strong { text-align: right; font-variant-numeric: tabular-nums; }
+.mba-bar { height: 12px; border-radius: 6px; background: var(--surface-subtle); border: 1px solid var(--border); overflow: hidden; }
+.mba-bar i { display: block; height: 100%; background: var(--accent); }
+.mba-charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.mba-team th small, .mba-team td small { display: block; color: var(--muted); font-size: 11px; font-weight: 400; }
+.mba-team tbody th { background: transparent; color: var(--text); font-size: 14px; font-weight: 600; }
+.mba-team tr.is-me th { color: var(--accent); }
+.mba-quality ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+.mba-quality li { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px; font-size: 12px; color: var(--muted); }
+.mba-quality li strong { font-size: 22px; color: var(--text); font-variant-numeric: tabular-nums; }
+.mba-method summary { cursor: pointer; font-weight: 600; }
+.mba-method dl { display: grid; gap: 10px; margin: 14px 0; }
+.mba-method dt { font-weight: 600; font-size: 13px; }
+.mba-method dd, .mba-method p { margin: 4px 0 0; color: var(--muted); font-size: 13px; line-height: 1.6; }
+@media (max-width: 1150px) { .mba-charts { grid-template-columns: 1fr; } }
+@media (max-width: 560px) { .mba-filters fieldset { flex: 1 1 100%; } .mba-filters fieldset label { flex-basis: auto; } .mba-funnel li { grid-template-columns: 1fr auto; } .mba-funnel li .mba-bar { grid-column: 1 / -1; grid-row: 2; } }

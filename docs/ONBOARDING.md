@@ -18,8 +18,8 @@ As permissões `onboarding-mba` e `onboarding-devclub` são administradas no Vau
 
 ## Operação
 
-- Menu Onboarding → Onboarding MBA ou Onboarding DevClub.
-- Administração → Usuários e acessos → Editar acessos → Onboarding: marcar uma ou ambas as trilhas. O padrão de vendedor não concede conteúdo de outro time automaticamente.
+- Menu Comercial → Onboarding MBA ou Onboarding DevClub.
+- Administração → Usuários e acessos → Editar acessos → Comercial: marcar Onboarding MBA, Onboarding DevClub ou ambos. O padrão de vendedor não concede conteúdo de outro time automaticamente.
 - Biblioteca do vendedor: busca por texto, categoria e uso interno/material para lead. A tela Materiais também oferece atalhos para as bibliotecas autorizadas.
 - A conclusão é uma marca de estudo por pessoa. A liberação para atendimento continua com a liderança.
 - Materiais interativos abrem isolados da aplicação. O gerador original não grava anotações no servidor: use os botões de backup/importação da própria ferramenta. A trilha nova salva o progresso na conta.

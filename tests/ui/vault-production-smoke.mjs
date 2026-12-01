@@ -84,6 +84,8 @@ try {
       await page.waitForURL(url => url.origin === dashboard && url.pathname === spec.entry)
       await page.getByRole('heading', { name: spec.heading, exact: true }).first().waitFor()
       stage = 'menu-permissions'
+      // Collapsible groups outside the entry screen start closed; open them to count every link.
+      for (const closed of await page.locator('#workspace-navigation nav button[aria-expanded="false"]').all()) await closed.click()
       const menu = await page.locator('#workspace-navigation nav a').evaluateAll(links => links.map(link => new URL(link.href).pathname).sort())
       if (spec.menus) assert.deepEqual(menu, [...spec.menus].sort())
       else assert.equal(menu.length, spec.menuCount)

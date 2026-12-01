@@ -18,25 +18,25 @@ export const NAVIGATION = [
     { path: '/metas', label: 'Metas', permission: 'goals', icon: 'Target' },
     { path: '/agente', label: 'Agente', permission: FINANCIAL_READ, icon: 'Bot' },
   ] },
-  { group: 'Operação', items: [
+  // Every sales team screen in one group that opens and closes, so the menu stays short.
+  { group: 'Comercial', id: 'comercial', collapsible: true, items: [
     { path: '/hub', label: 'Meu espaço', permission: 'hub-home', icon: 'House' },
     { path: '/daily-kpis', label: 'KPIs diários', permission: 'daily-kpis', icon: 'ListChecks' },
     { path: '/kpi-report', label: 'Relatórios de KPIs', permission: 'kpi-report', icon: 'ClipboardList' },
     { path: '/daily-checklist', label: 'Checklist', permission: 'daily-checklist', icon: 'CheckCheck' },
     { path: '/results', label: 'Resultados', permission: 'results', icon: 'ChartColumnIncreasing' },
+    { path: '/comercial/mba', label: 'Painel de vendas MBA', permission: 'sales-mba', icon: 'Funnel' },
     { path: '/ranking', label: 'Ranking e TV', permission: 'ranking', icon: 'Trophy' },
     { path: '/materials', label: 'Materiais', permission: 'materials', icon: 'Library' },
     { path: '/sales-links', label: 'Links de venda', permission: 'sales-links', icon: 'Link' },
     { path: '/apoio-vendas', label: 'Apoio Vendas', permission: 'sales-support', icon: 'Presentation' },
     { path: '/manager-notes', label: 'Anotações', permission: 'manager-notes', icon: 'NotebookPen' },
-  ] },
-  { group: 'Onboarding', items: [
     { path: '/onboarding/mba', label: 'Onboarding MBA', permission: 'onboarding-mba', icon: 'GraduationCap' },
     { path: '/onboarding/devclub', label: 'Onboarding DevClub', permission: 'onboarding-devclub', icon: 'BookOpen' },
-  ] },
-  { group: 'Gestão', items: [
     { path: '/commissions', label: 'Minhas comissões', permission: 'commissions', icon: 'Wallet' },
     { path: '/financial', label: 'Financeiro comercial', permission: 'financial', icon: 'Landmark' },
+  ] },
+  { group: 'Gestão', items: [
     { path: '/dre-global', label: 'DRE Global', permission: 'dre-global', icon: 'Table2' },
     { path: '/marketing', label: 'Marketing do Hub', permission: 'marketing', icon: 'Megaphone' },
     { path: '/settings', label: 'Configurações', permission: 'settings', icon: 'Settings2' },
@@ -46,6 +46,8 @@ export const NAVIGATION = [
   ] },
 ]
 export const SCREENS = NAVIGATION.flatMap(group => group.items)
+// A screen owns its own path and every path below it, never a sibling that shares the prefix.
+export const isPathIn = (pathname, path) => pathname === path || pathname.startsWith(`${path}/`)
 // Outside admin, Metas and Ritmo das metas both open only the person's own goal.
 export const OWN_GOAL = ['goals', 'goal-pace']
 export const OWN_GOAL_LABEL = 'Minha meta'
