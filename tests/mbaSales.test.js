@@ -111,3 +111,24 @@ test('the export carries aggregates and context only', () => {
   assert.deepEqual(buildMbaSalesReport(withUnassigned, { from: '2026-11-01', to: '2026-11-27', person: 'p1' }).sheets[1].headers, ['Indicador', 'Bruno'])
   assert.deepEqual(buildMbaSalesReport({ ...data, unassigned: metrics(0) }, { from: '2026-11-01', to: '2026-11-27' }).sheets[1].headers, ['Indicador', 'Ana', 'Bruno'])
 })
+
+test('meeting exports distinguish unconfirmed outcomes, partial confirmed counts and true zero for each person', () => {
+  const withMeetings = meetings => ({ ...metrics(0), meetings })
+  const unconfirmed = withMeetings({ ...metrics(0).meetings, withoutOutcome: 7 })
+  const confirmed = withMeetings({ ...metrics(0).meetings, held: 2, withoutOutcome: 3 })
+  const futureOnly = withMeetings({ ...metrics(0).meetings, pending: 3 })
+  const data = { view: 'team', generatedAt: '2026-12-02T15:00:00.000Z', pipelines: [], totals: unconfirmed, daily: [],
+    people: [{ id: 'p0', name: 'Sem desfechos', metrics: unconfirmed }, { id: 'p1', name: 'Parcial', metrics: confirmed },
+      { id: 'p2', name: 'Futuras', metrics: futureOnly }, { id: 'p3', name: 'Indisponível', metrics: withMeetings(null) }] }
+  const report = buildMbaSalesReport(data, { from: '2026-12-01', to: '2026-12-02' })
+  assert.deepEqual(report.sheets[0].rows.find(([label]) => label === 'Reuniões realizadas'), ['Reuniões realizadas', 'Sem confirmação'])
+  assert.deepEqual(report.sheets[0].rows.find(([label]) => label === 'No-shows'), ['No-shows', 'Sem confirmação'])
+  assert.deepEqual(report.sheets[1].rows.find(([label]) => label === 'Reuniões realizadas'), ['Reuniões realizadas', 'Sem confirmação', 2, 0, null])
+  assert.deepEqual(report.sheets[1].rows.find(([label]) => label === 'No-shows'), ['No-shows', 'Sem confirmação', 0, 0, null])
+  assert.deepEqual(report.sheets[1].rows.find(([label]) => label === 'Reuniões passadas sem desfecho'), ['Reuniões passadas sem desfecho', 7, 3, 0, null])
+  const notice = report.sheets[1].rows.find(([label]) => label === 'Confirmação dos desfechos')
+  assert.match(notice[1], /7 reuniões passadas aguardam confirmação/)
+  assert.match(notice[2], /Contagem parcial.*3 reuniões passadas aguardam confirmação/)
+  assert.equal(notice[3], 'Nenhuma reunião passada sem desfecho.')
+  assert.equal(notice[4], 'Agenda do CRM indisponível.')
+})
