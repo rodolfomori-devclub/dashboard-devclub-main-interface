@@ -11,6 +11,8 @@ export default function MbaSalesQuality({ data }) {
     ['Reuniões passadas há mais de 7 dias, ainda sem desfecho', q.meetingsPendingOver7d],
     ['Leads recebidos sem tentativa humana depois de 48 h', q.receivedWithoutAttempt48h],
     ['Reuniões passadas sem presença ou ausência confirmada', q.meetingsWithoutOutcome],
+    ['Reuniões com desfechos divergentes', q.meetingOutcomeConflicts ?? 0],
+    ['Desfechos manuais sem vínculo único com uma reunião', q.meetingOutcomesUnmatched ?? 0],
     ['Movimentações feitas por automação ou IA (não contam como contato)', q.automationMoves],
     ['Ligações 3C sem vínculo com um lead no CRM', q.callsUnlinked],
     ['Ligações 3C sem vendedor identificado', coverage?.callsUnassigned],
@@ -28,10 +30,11 @@ export default function MbaSalesQuality({ data }) {
       <p>Fontes: 3C para ligações; CRM DevClub para oportunidades, agenda e vendas ganhas. Gerado às {time(data.generatedAt)}; esta tela guarda a consulta por até 1 minuto (5 minutos para períodos fechados).
         {coverage?.callsLinkedShare !== null && coverage?.callsLinkedShare !== undefined ? ` ${Math.round(coverage.callsLinkedShare * 100)}% das ligações têm vínculo com um lead.` : ''}
         {coverage?.humanSignalFrom && data.period.since < coverage.humanSignalFrom ? ` Antes de ${new Date(`${coverage.humanSignalFrom}T12:00:00Z`).toLocaleDateString('pt-BR')} o CRM não separa movimentação manual de automação; a cobertura de atividade humana é parcial.` : ''}</p>
-      <p>No-show = ausências confirmadas ÷ (presenças + ausências confirmadas). Reuniões canceladas, futuras ou sem desfecho ficam fora dessa taxa. Proposta ou venda não comprovam presença numa reunião.</p>
+      <p>Desfechos registrados na agenda ou nas etapas Realizada/No-show do CRM; por data da reunião. Gravação, proposta ou venda não comprovam presença numa reunião.</p>
+      <p>No-show = ausências confirmadas ÷ (presenças + ausências confirmadas). Reuniões canceladas, futuras ou sem desfecho ficam fora dessa taxa.</p>
       <p>Agendadas contam a criação no período, exceto canceladas; as ainda não encerradas pertencem a esse grupo. Realizadas, no-shows, canceladas e passadas sem desfecho usam a data da reunião. São recortes diferentes, por isso esses números não formam uma soma.</p>
       <p>Na 3C, contato efetivo exige a classificação de contato com a pessoa certa. Atender a ligação ou conversar com um agente não basta; sem essa classificação, o contato fica sem confirmação.</p>
-      <p>A coorte conta oportunidades que entraram no período, acompanhadas até o fim dele ou até a consulta, se ainda estiver em aberto. Cada conversão exige as duas etapas na ordem correta, na mesma oportunidade. Um lead pode ter mais de uma oportunidade. A atribuição ao vendedor considera o responsável na entrada.</p>
+      <p>A coorte conta oportunidades que entraram no período. Cada conversão exige as duas etapas na ordem correta, na mesma oportunidade, com datas dentro do período e até a consulta se ainda estiver em aberto. Confirmações posteriores de reunião podem revisar os resultados de períodos passados, mantendo a data da reunião. Um lead pode ter mais de uma oportunidade. A atribuição ao vendedor considera o responsável na entrada.</p>
     </details>
   </>
 }

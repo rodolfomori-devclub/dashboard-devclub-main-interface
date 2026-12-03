@@ -1,6 +1,6 @@
 // Excel/CSV/PDF export of the Painel de vendas MBA (team view only). Aggregates only: no lead data
 // reaches this screen, so none can reach the file.
-import { funnelSteps, hasActivity, selectView } from '../components/mbaSales/mbaSalesModel.js'
+import { funnelSteps, hasActivity, meetingOutcome, selectView } from '../components/mbaSales/mbaSalesModel.js'
 const day = value => new Date(`${value}T12:00:00Z`).toLocaleDateString('pt-BR', { timeZone: 'UTC' })
 const value = n => Number.isSafeInteger(n) ? n : null
 const reais = cents => Number.isSafeInteger(cents) ? cents / 100 : null
@@ -17,8 +17,9 @@ function indicators(m) {
     ['Leads com contato efetivo', value(m.leadsContacted.leads)], ['Contatos efetivos por movimentação do card', value(m.leadsContacted.byMove)],
     ['Contatos efetivos por ligação', value(m.leadsContacted.byCall)], ['Ligações 3C', value(m.calls.attempted)],
     ['Ligações atendidas', value(m.calls.answered)], ['Conversas com agente', value(m.calls.connected)], ['Minutos em ligação', value(m.calls.minutes)],
-    ['Reuniões agendadas', value(m.meetings?.scheduled)], ['Reuniões realizadas', value(m.meetings?.held)], ['No-shows', value(m.meetings?.noShow)],
+    ['Reuniões agendadas', value(m.meetings?.scheduled)], ['Reuniões realizadas', meetingOutcome(m.meetings, 'held').value], ['No-shows', meetingOutcome(m.meetings, 'noShow').value],
     ['Reuniões canceladas', value(m.meetings?.cancelled)], ['Reuniões passadas sem desfecho', value(m.meetings?.withoutOutcome)], ['Reuniões ainda não encerradas (criadas no período)', value(m.meetings?.pending)],
+    ['Confirmação dos desfechos', meetingOutcome(m.meetings, 'held').notice],
     ['Vendas ganhas no CRM', value(m.sales.won)], ['Valor das vendas ganhas (R$)', reais(m.sales.valueCents)], ['Vendas sem valor no CRM', value(m.sales.valueMissing)],
     ...steps.map(step => [`Coorte: ${step.label.toLocaleLowerCase('pt-BR')}`, value(step.value)]),
     ...conversions.flatMap(([key, label]) => [[`${label}: oportunidades convertidas`, value(m.cohort?.conversions?.[key]?.converted)],
@@ -37,8 +38,9 @@ export function buildMbaSalesReport(data, filters) {
       ['Vendedor', view.person?.name ?? 'Time inteiro'],
       ['Fonte', 'CRM DevClub e ligações da 3C, só agregados. Nenhum dado de lead.'],
       ['Venda', 'Negócio ganho no CRM. Não é venda paga.'],
-      ['Coorte', 'Oportunidades que entraram no período, acompanhadas até o fim dele ou até a consulta, se ainda em aberto. Conversões usam a mesma oportunidade e a ordem das etapas; vendedor atribuído na entrada.'],
+      ['Coorte', 'Oportunidades que entraram no período. Conversões usam a mesma oportunidade e a ordem das etapas, pelas datas dentro do período e até a consulta se ainda em aberto. Confirmações posteriores de reunião podem revisar períodos passados, mantendo a data da reunião. Vendedor atribuído na entrada.'],
       ['No-show', 'Ausências confirmadas ÷ (presenças + ausências confirmadas). Canceladas, futuras e sem desfecho ficam fora.'],
+      ['Desfechos de reuniões', 'Desfechos registrados na agenda ou nas etapas Realizada/No-show do CRM; por data da reunião. Sem confirmação indica reuniões passadas sem nenhum desfecho registrado; contagens parciais preservam os resultados confirmados e informam as pendências. Gravação, proposta ou venda não comprovam presença.'],
       ['Datas das reuniões', 'Agendadas: criação no período, exceto canceladas; ainda não encerradas: desse grupo. Realizadas, no-shows, canceladas e passadas sem desfecho: data da reunião. Os recortes não formam uma soma.'],
       ['Gerado em', new Date(data.generatedAt).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })],
     ],
@@ -46,7 +48,7 @@ export function buildMbaSalesReport(data, filters) {
       { name: 'Indicadores', headers: ['Indicador', view.person?.name ?? 'Time'], rows: indicators(view.metrics) },
       { name: 'Vendedores', headers: ['Indicador', ...people.map(p => p.name)],
         rows: indicators(view.metrics).map(([label], index) => [label, ...people.map(p => indicators(p.metrics)[index][1])]) },
-      { name: 'Por dia', headers: ['Data', 'Leads recebidos', 'Leads com tentativa', 'Leads com contato efetivo', 'Ligações 3C', 'Reuniões agendadas', 'Reuniões realizadas', 'No-shows', 'Vendas'],
+      { name: 'Por dia', headers: ['Data', 'Leads recebidos', 'Leads com tentativa', 'Leads com contato efetivo', 'Ligações 3C', 'Reuniões agendadas', 'Reuniões realizadas (confirmadas)', 'No-shows (confirmados)', 'Vendas'],
         rows: view.daily.map(d => [day(d.date), d.leadsReceived, value(d.leadsAttempted), d.leadsContacted, d.callsAttempted, d.meetingsScheduled, d.meetingsHeld, d.noShows, d.salesWon]) },
     ],
   }

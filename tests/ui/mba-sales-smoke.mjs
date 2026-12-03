@@ -45,10 +45,19 @@ function panel(url) {
     mapping: { version: 'mba-stage-map-v1', byPipeline: [{ pipelineId: P1, stages: [{ name: 'No-Show', semantic: 'no_show', active: true }], missing: [], unknownStages: [] }] },
     status, definitions: { meetings: 'Reuniões da agenda do CRM, com presença ou ausência confirmada.' } }
   const person = (id, name, n, isMe = false) => ({ id, isMe, name, crmRole: 'vendedor', metrics: metrics(n), daily: days })
+  if (scenario === 'outcomes-unconfirmed' || scenario === 'outcomes-confirmed') {
+    const meetingMetrics = (held, noShow, withoutOutcome, pending = 0) => ({ ...metrics(0), meetings: { ...metrics(0).meetings, held, noShow, withoutOutcome, pending } })
+    return { ...common, view: 'team', state: 'ok', status: { ...status, meetings: 'partial' },
+      totals: meetingMetrics(scenario === 'outcomes-confirmed' ? 2 : 0, 0, 7), unassigned: metrics(0), daily: days, quality: null, coverage: null,
+      people: [{ ...person('p0', 'Sem desfechos', 0), metrics: meetingMetrics(0, 0, 2) },
+        { ...person('p1', 'Com confirmações', 0), metrics: meetingMetrics(2, 0, 3) },
+        { ...person('p2', 'Só futuras', 0), metrics: meetingMetrics(0, 0, 0, 3) }] }
+  }
   if (scenario === 'team' || scenario === 'partial') return { ...common, view: 'team', state: 'ok', totals: metrics(3, scenario !== 'partial'), unassigned: metrics(0), daily: days,
     status: scenario === 'partial' ? { ...status, leadsContacted: 'partial', meetings: 'unavailable' } : status,
     people: [person('p0', 'Ana Vendedora', 2), person('p1', 'Bruno Closer', 1)],
-    quality: { meetingsPendingOver7d: 4, receivedWithoutAttempt48h: 27, meetingsWithoutOutcome: 12, unscheduledMeetings: 8, automationMoves: 56, callsUnlinked: 476 },
+    quality: { meetingsPendingOver7d: 4, receivedWithoutAttempt48h: 27, meetingsWithoutOutcome: 12, unscheduledMeetings: 8, automationMoves: 56, callsUnlinked: 476,
+      ...(scenario === 'team' ? { meetingOutcomeConflicts: 2, meetingOutcomesUnmatched: 3 } : {}) },
     coverage: { humanSignalFrom: '2026-10-11', callsLinkedShare: 0.357, callsAmbiguous: 0, callsUnassigned: 2, unknownContactOutcome: 7, meetingsUnknown: 12, winsUnattributed: 0, salesValueMissing: 0, peopleWithoutVaultIdentity: 0 } }
   const closed = { ...common, view: 'own', totals: null, unassigned: null, daily: [], people: [], quality: null, coverage: null }
   if (scenario === 'own') return { ...closed, state: 'ok', totals: metrics(1), daily: days, people: [person('p0', 'Bruno Closer', 1, true)] }
@@ -108,6 +117,9 @@ try {
   await expect(page.getByRole('button', { name: 'Exportar', exact: true })).toBeVisible()
   await expect(page.getByText('Movimentações feitas por automação ou IA', { exact: false })).toBeVisible()
   await expect(page.getByText('Ligações atendidas sem classificação de contato com a pessoa certa')).toBeVisible()
+  const qualityItem = label => page.locator('.mba-quality li').filter({ hasText: label }).locator('strong')
+  await expect(qualityItem('Reuniões com desfechos divergentes')).toHaveText('2')
+  await expect(qualityItem('Desfechos manuais sem vínculo único com uma reunião')).toHaveText('3')
   await expect(page.locator('#workspace-navigation a[href="/comercial/mba"]')).toHaveClass(/active/)
   checks.push('team view: cards, no-show rate, people table, quality strip, menu entry active inside Comercial')
   await page.getByRole('combobox', { name: 'Vendedor', exact: true }).selectOption('p1')
@@ -149,6 +161,31 @@ try {
   assert.equal(XLSX.utils.sheet_to_json(workbook.Sheets.Indicadores).find(row => row.Indicador === 'No-shows').Time, 12)
   assert.deepEqual(Object.keys(XLSX.utils.sheet_to_json(workbook.Sheets.Vendedores)[0]), ['Indicador', 'Ana Vendedora', 'Bruno Closer'])
   checks.push('team export carries aggregates per indicator and person')
+  scenario = 'outcomes-unconfirmed'; await page.getByRole('button', { name: 'Atualizar', exact: true }).click()
+  for (const label of ['Reuniões realizadas', 'No-shows']) {
+    await expect(card(label).locator('.value')).toHaveText('Sem confirmação')
+    await expect(card(label)).toContainText('7 reuniões passadas aguardam confirmação')
+  }
+  await expect(card('No-shows')).toContainText('Taxa indisponível até confirmar os desfechos')
+  const unknownRow = page.getByRole('row').filter({ has: page.getByRole('rowheader', { name: /Sem desfechos/ }) })
+  await expect(unknownRow.getByRole('cell', { name: /^Sem confirmação/ })).toHaveCount(2)
+  await expect(unknownRow).toContainText('2 reuniões passadas aguardam confirmação')
+  const confirmedRow = page.getByRole('row').filter({ has: page.getByRole('rowheader', { name: /Com confirmações/ }) })
+  await expect(confirmedRow).toContainText('Contagem parcial: 3 reuniões passadas aguardam confirmação')
+  await page.setViewportSize({ width: 360, height: 1000 })
+  await page.screenshot({ path: `${out}/outcomes-unconfirmed-360.png`, fullPage: true, animations: 'disabled' })
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= 360, 'Unconfirmed outcome labels do not overflow on mobile')
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await page.getByRole('combobox', { name: 'Vendedor', exact: true }).selectOption('p2')
+  await expect(card('Reuniões realizadas').locator('.value')).toHaveText('0')
+  await expect(card('No-shows').locator('.value')).toHaveText('0')
+  await expect(card('Reuniões realizadas')).not.toContainText('aguardam confirmação')
+  await page.getByRole('combobox', { name: 'Vendedor', exact: true }).selectOption('')
+  scenario = 'outcomes-confirmed'; await page.getByRole('button', { name: 'Atualizar', exact: true }).click()
+  await expect(card('Reuniões realizadas').locator('.value')).toHaveText('2')
+  await expect(card('No-shows').locator('.value')).toHaveText('0')
+  await expect(card('Reuniões realizadas')).toContainText('Contagem parcial: 7 reuniões passadas aguardam confirmação')
+  checks.push('unconfirmed meetings are explicit in cards and rows; partial counts and future-only zero remain distinct')
   scenario = 'own'; await page.getByRole('button', { name: 'Atualizar', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Meus números' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Exportar', exact: true })).toHaveCount(0)
@@ -164,6 +201,8 @@ try {
   scenario = 'partial'; await page.getByRole('button', { name: 'Atualizar', exact: true }).click()
   await expect(page.getByText('Parte dos números está incompleta', { exact: false })).toBeVisible()
   await expect(card('Reuniões agendadas').locator('.value')).toHaveText('Não informado')
+  await expect(qualityItem('Reuniões com desfechos divergentes')).toHaveText('0')
+  await expect(qualityItem('Desfechos manuais sem vínculo único com uma reunião')).toHaveText('0')
   checks.push('not linked, no activity and partial answers are explicit, never zeros')
   scenario = 'error'; await page.getByRole('button', { name: 'Atualizar', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Consulta indisponível' })).toBeVisible()

@@ -1,10 +1,11 @@
 /* eslint-disable react/prop-types -- Internal display component receives aggregate metrics only. */
-import { cohortRate, count, currency, hasActivity, noShowRate, rate } from './mbaSalesModel'
+import { cohortRate, count, currency, hasActivity, meetingOutcome, noShowRate, rate } from './mbaSalesModel'
 
 const ROLE = { admin: 'admin', head: 'gestão', vendedor: 'vendedor', sdr: 'SDR' }
 function Row({ name, role, metrics: m, isMe }) {
   const contacted = rate(m.leadsContacted.newLeads.contacted, m.leadsContacted.newLeads.received, 10)
   const noShow = noShowRate(m.meetings, 10), perMeeting = cohortRate(m.cohort, 'close', 10)
+  const held = meetingOutcome(m.meetings, 'held'), absence = meetingOutcome(m.meetings, 'noShow')
   return <tr className={isMe ? 'is-me' : undefined}>
     <th scope="row">{name}{role && <small>{ROLE[role] ?? role}</small>}</th>
     <td className="number">{count(m.leadsReceived.leads)}</td>
@@ -12,8 +13,8 @@ function Row({ name, role, metrics: m, isMe }) {
     <td className="number">{count(m.leadsContacted.leads)}<small>{contacted.text} dos novos</small></td>
     <td className="number">{count(m.calls.attempted)}<small>{count(m.calls.answered)} atendidas</small></td>
     <td className="number">{m.meetings ? count(m.meetings.scheduled) : '—'}{m.meetings && <small>{count(m.meetings.cancelled)} canceladas</small>}</td>
-    <td className="number">{m.meetings ? count(m.meetings.held) : '—'}</td>
-    <td className="number">{m.meetings ? count(m.meetings.noShow) : '—'}<small>{noShow.text}</small></td>
+    <td className="number">{held.text}{m.meetings && !held.unconfirmed && <small>Confirmadas</small>}{m.meetings?.withoutOutcome > 0 && <small>{held.notice}</small>}</td>
+    <td className="number">{absence.text}{m.meetings && !absence.unconfirmed && <small>Confirmados</small>}<small>{noShow.text}</small></td>
     <td className="number">{count(m.sales.won)}<small>{currency(m.sales.valueCents)}</small></td>
     <td className="number">{perMeeting.text}{perMeeting.small && <small>Amostra pequena</small>}</td>
   </tr>

@@ -66,6 +66,17 @@ export function rate(numerator, denominator, minimum = 20) {
 export const noShowRate = (meetings, minimum) => meetings ? rate(meetings.noShow, meetings.noShow + meetings.held, minimum) : { text: '—', small: false }
 export const cohortRate = (cohort, key, minimum) => rate(cohort?.conversions?.[key]?.converted, cohort?.conversions?.[key]?.eligible, minimum)
 
+export function meetingOutcome(meetings, key) {
+  const unconfirmed = meetings?.held === 0 && meetings?.noShow === 0 && meetings?.withoutOutcome > 0
+  const raw = meetings?.[key]
+  const value = unconfirmed ? 'Sem confirmação' : Number.isSafeInteger(raw) && raw >= 0 ? raw : null
+  const pending = meetings?.withoutOutcome
+  const notice = !meetings ? 'Agenda do CRM indisponível.' : pending > 0
+    ? `${unconfirmed ? '' : 'Contagem parcial: '}${count(pending)} ${pending === 1 ? 'reunião passada aguarda' : 'reuniões passadas aguardam'} confirmação de presença ou ausência.`
+    : 'Nenhuma reunião passada sem desfecho.'
+  return { value, text: typeof value === 'string' ? value : count(value), unconfirmed, notice }
+}
+
 export function funnelSteps(metrics) {
   if (!metrics) return []
   const cohort = metrics.cohort
