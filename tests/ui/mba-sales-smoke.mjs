@@ -25,6 +25,21 @@ const errors = [], calls = [], checks = []
 server.stdout.on('data', value => { output = (output + value).slice(-3000) })
 server.stderr.on('data', value => { output = (output + value).slice(-3000) })
 const P1 = '0a000000-0000-4000-8000-000000000001', P2 = 'f0000000-0000-4000-8000-000000000002'
+function leadProfile(n) {
+  const fields = ['leads', 'contacted', 'scheduled', 'held', 'won', 'meetingsHeld', 'meetingsNoShow', 'meetingsWithoutOutcome']
+  const income = ['none', '1_2k', '3_5k', '6_8k', '9k_plus', 'other', 'unknown']
+  const investment = ['none', '500_700', '800_1000', '1100_1500', 'other', 'unknown']
+  const values = { 'none/none': [3, 1, 1, 0, 0, 0, 1, 1], '1_2k/500_700': [8, 6, 4, 3, 2, 4, 2, 1],
+    '3_5k/800_1000': [10, 8, 6, 4, 3, 4, 1, 0], '9k_plus/1100_1500': [5, 4, 3, 2, 1, 2, 0, 0],
+    'other/other': [1, 0, 0, 0, 0, 0, 0, 0], 'unknown/unknown': [3, 0, 0, 0, 0, 0, 0, 0] }
+  const cross = income.flatMap(incomeBand => investment.map(investmentBand => ({ incomeBand, investmentBand,
+    ...Object.fromEntries(fields.map((field, i) => [field, (values[`${incomeBand}/${investmentBand}`]?.[i] ?? 0) * n])) })))
+  const total = rows => Object.fromEntries(fields.map(field => [field, rows.reduce((sum, row) => sum + row[field], 0)]))
+  return { basis: 'received_leads', status: n ? 'partial' : 'complete', total: total(cross),
+    coverage: { incomeKnown: 26 * n, investmentKnown: 26 * n, bothKnown: 26 * n, undatedLeads: 2 * n, conflictingLeads: n }, cross,
+    income: income.map(band => ({ band, ...total(cross.filter(row => row.incomeBand === band)) })),
+    investment: investment.map(band => ({ band, ...total(cross.filter(row => row.investmentBand === band)) })) }
+}
 const metrics = (n, meetings = true) => ({
   leadsReceived: { leads: 30 * n, deals: 31 * n, imported: n },
   leadsAttempted: { leads: 40 * n, byMove: 38 * n, byCall: 9 * n, newLeads: { received: 30 * n, contacted: 26 * n }, firstAttempt: { n: 26 * n, medianMinutes: 343, p90Minutes: 2225 } },
@@ -32,6 +47,7 @@ const metrics = (n, meetings = true) => ({
   calls: { source: 'threec', attempted: 70 * n, answered: 25 * n, connected: 5 * n, minutes: 12 * n, linked: 20 * n, byStatus: { done: 25 * n, no_answer: 30 * n, failed: 15 * n } },
   meetings: meetings ? { scheduled: 9 * n, held: 3 * n, noShow: 4 * n, cancelled: 2 * n, withoutOutcome: n, pending: 3 * n, unscheduled: n } : null,
   sales: { won: 2 * n, valueCents: 1250000 * n, valueMissing: 0 },
+  leadProfile: meetings ? leadProfile(n) : null,
   cohort: { received: 30 * n, attempted: 26 * n, contacted: 20 * n, scheduled: 9 * n, held: 3 * n, proposed: 2 * n, won: 2 * n,
     conversions: Object.fromEntries(Object.entries({ attempt: [30, 26], contact: [26, 20], schedule: [20, 8], attendance: [9, 3], proposal: [3, 2], close: [3, 2], overall: [30, 2] })
       .map(([key, [eligible, converted]]) => [key, { eligible: eligible * n, converted: converted * n }])) },
@@ -43,8 +59,9 @@ function panel(url) {
   const common = { generatedAt: '2026-11-27T15:00:00.000Z', cachedAt: '2026-11-27T15:00:00.000Z', period: { since: url.searchParams.get('from'), until: url.searchParams.get('to'), timezone: 'America/Sao_Paulo', days: 3 },
     pipelines: [{ id: P1, name: 'MBA' }, { id: P2, name: 'MBA - Webinário' }].filter(p => !pipelineIds || pipelineIds.includes(p.id)), pipelineRule: pipelineIds ? 'explicit' : 'default_name_prefix_mba',
     mapping: { version: 'mba-stage-map-v1', byPipeline: [{ pipelineId: P1, stages: [{ name: 'No-Show', semantic: 'no_show', active: true }], missing: [], unknownStages: [] }] },
-    status, definitions: { meetings: 'Reuniões da agenda do CRM, com presença ou ausência confirmada.' } }
+    status, definitions: { meetings: 'Reuniões da agenda do CRM, com presença ou ausência confirmada.', leadProfile: 'Perfil por renda líquida mensal e orçamento mensal para a pós, na base de leads recebidos.' } }
   const person = (id, name, n, isMe = false) => ({ id, isMe, name, crmRole: 'vendedor', metrics: metrics(n), daily: days })
+  if (scenario === 'profile-empty') return { ...common, view: 'team', state: 'ok', totals: metrics(0), unassigned: metrics(0), daily: [], people: [], quality: null, coverage: null }
   if (scenario === 'outcomes-unconfirmed' || scenario === 'outcomes-confirmed') {
     const meetingMetrics = (held, noShow, withoutOutcome, pending = 0) => ({ ...metrics(0), meetings: { ...metrics(0).meetings, held, noShow, withoutOutcome, pending } })
     return { ...common, view: 'team', state: 'ok', status: { ...status, meetings: 'partial' },
@@ -108,8 +125,21 @@ try {
   await expect(card('Ligações 3C')).not.toContainText('30 s')
   await expect(card('Reuniões agendadas')).toContainText('6 canceladas')
   await expect(page.getByRole('heading', { name: 'Funil da mesma coorte' })).toBeVisible()
+  const profile = page.getByRole('region', { name: 'Perfil e conversão dos leads', exact: true })
+  await expect(profile).toBeVisible()
+  await expect(profile.getByText('90 leads recebidos', { exact: true })).toBeVisible()
+  await expect(profile.getByRole('table', { name: 'Renda líquida mensal', exact: true }).locator('tbody tr')).toHaveCount(7)
+  await expect(profile.getByRole('table', { name: 'Orçamento mensal para a pós', exact: true }).locator('tbody tr')).toHaveCount(6)
+  await expect(profile.locator('[data-profile-cell]')).toHaveCount(42)
+  await expect(profile).toContainText('Sem ganhos no momento')
+  await expect(profile).toContainText('Não posso investir')
+  await expect(profile).toContainText('Não informado')
+  await expect(profile).toContainText('6 leads com respostas sem data')
+  await expect(profile).toContainText('3 leads com respostas conflitantes')
+  await expect(profile).toContainText('Não informado')
   await expect(page.locator('.mba-funnel').getByText('40%', { exact: false })).toBeVisible()
   await page.getByText('Como contamos', { exact: true }).click()
+  await expect(page.locator('.mba-method dt').filter({ hasText: 'Perfil e conversão dos leads' })).toBeVisible()
   await expect(page.getByText('Referências externas', { exact: false })).toHaveCount(0)
   await page.getByText('Como contamos', { exact: true }).click()
   await expect(page.getByRole('rowheader', { name: /Ana Vendedora/ })).toBeVisible()
@@ -126,12 +156,22 @@ try {
   await expect(card('Leads recebidos').locator('.value')).toHaveText('30')
   await expect(card('No-shows')).toContainText('4 de 7')
   await expect(card('No-shows')).toContainText('reuniões com desfecho · amostra pequena')
+  await expect(profile.getByText('30 leads recebidos', { exact: true })).toBeVisible()
+  await profile.getByRole('combobox', { name: 'Exibir no cruzamento' }).selectOption('conversion')
+  const smallCell = profile.locator('[data-income="1_2k"][data-investment="500_700"]')
+  await expect(smallCell).toContainText('2 de 8 · amostra pequena')
+  await expect(smallCell).not.toContainText('25%')
+  await expect(profile.locator('[data-income="3_5k"][data-investment="800_1000"]')).toContainText('30% (3 de 10)')
+  await expect(profile.getByRole('table', { name: 'Renda líquida mensal', exact: true }).getByRole('row').filter({ hasText: 'R$ 1 mil a R$ 2 mil' })).toContainText('1 sem desfecho')
   assert.equal(calls.length, 1, 'Choosing a person filters the loaded answer without asking the CRM again')
   checks.push('person filter shows that row, with the small-sample rule')
   for (const [theme, width] of [['light', 1440], ['dark', 1440], ['light', 360], ['dark', 360]]) {
     await page.setViewportSize({ width, height: 1000 })
     await page.evaluate(theme => document.documentElement.classList.toggle('dark', theme === 'dark'), theme)
     await page.screenshot({ path: `${out}/${theme}-${width}.png`, fullPage: true, animations: 'disabled' })
+    await page.setViewportSize({ width, height: await page.evaluate(() => document.documentElement.scrollHeight) })
+    await profile.screenshot({ path: `${out}/profile-${theme}-${width}.png`, animations: 'disabled' })
+    await page.setViewportSize({ width, height: 1000 })
     const documentWidth = await page.evaluate(() => document.documentElement.scrollWidth)
     assert.ok(documentWidth <= width, `No horizontal overflow ${theme} ${width}: ${documentWidth}`)
   }
@@ -160,7 +200,15 @@ try {
   const workbook = XLSX.read(await fs.readFile(await download.path()), { type: 'buffer' })
   assert.equal(XLSX.utils.sheet_to_json(workbook.Sheets.Indicadores).find(row => row.Indicador === 'No-shows').Time, 12)
   assert.deepEqual(Object.keys(XLSX.utils.sheet_to_json(workbook.Sheets.Vendedores)[0]), ['Indicador', 'Ana Vendedora', 'Bruno Closer'])
+  const profileRows = XLSX.utils.sheet_to_json(workbook.Sheets['Perfil - cruzamento'])
+  assert.equal(profileRows.length, 126)
+  assert.equal(profileRows.filter(row => row.Escopo === 'Time inteiro').reduce((sum, row) => sum + row.Leads, 0), 90)
+  assert.ok(profileRows.some(row => row['Renda líquida mensal'] === 'Não informado' && row['Orçamento mensal para a pós'] === 'Não informado'))
   checks.push('team export carries aggregates per indicator and person')
+  scenario = 'profile-empty'; await page.getByRole('button', { name: 'Atualizar', exact: true }).click()
+  await expect(profile.getByText('0 leads recebidos', { exact: true })).toBeVisible()
+  await expect(profile).toContainText('Nenhum lead novo nesta base')
+  await expect(profile.getByRole('table')).toHaveCount(0)
   scenario = 'outcomes-unconfirmed'; await page.getByRole('button', { name: 'Atualizar', exact: true }).click()
   for (const label of ['Reuniões realizadas', 'No-shows']) {
     await expect(card(label).locator('.value')).toHaveText('Sem confirmação')
@@ -192,6 +240,9 @@ try {
   await expect(page.getByRole('combobox', { name: 'Vendedor', exact: true })).toHaveCount(0)
   await expect(page.getByText('Ana Vendedora')).toHaveCount(0)
   await expect(page.getByRole('heading', { name: 'Qualidade do registro' })).toHaveCount(0)
+  await expect(profile.getByText('30 leads recebidos', { exact: true })).toBeVisible()
+  await expect(profile.getByText('90 leads recebidos', { exact: true })).toHaveCount(0)
+  await expect(profile.locator('[data-profile-cell]')).toHaveCount(42)
   checks.push('seller view: own numbers only, no export, no person filter, no team quality')
   for (const [name, heading] of [['not_linked', 'Seu usuário não está ligado a um vendedor do CRM'], ['no_activity', 'Nenhuma atividade sua neste período']]) {
     scenario = name; await page.getByRole('button', { name: 'Atualizar', exact: true }).click()
@@ -203,6 +254,9 @@ try {
   await expect(card('Reuniões agendadas').locator('.value')).toHaveText('Não informado')
   await expect(qualityItem('Reuniões com desfechos divergentes')).toHaveText('0')
   await expect(qualityItem('Desfechos manuais sem vínculo único com uma reunião')).toHaveText('0')
+  await expect(profile).toContainText('Perfil dos leads indisponível nesta consulta')
+  await expect(profile.getByRole('table')).toHaveCount(0)
+  checks.push('lead profile: 42 cells, marginal distributions, partial coverage, small samples, seller and own scope, export, empty and unavailable')
   checks.push('not linked, no activity and partial answers are explicit, never zeros')
   scenario = 'error'; await page.getByRole('button', { name: 'Atualizar', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Consulta indisponível' })).toBeVisible()

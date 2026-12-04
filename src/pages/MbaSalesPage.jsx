@@ -8,6 +8,7 @@ import MbaSalesFilters from '../components/mbaSales/MbaSalesFilters'
 import MbaSalesOverview from '../components/mbaSales/MbaSalesOverview'
 import MbaSalesTeam from '../components/mbaSales/MbaSalesTeam'
 import MbaSalesQuality from '../components/mbaSales/MbaSalesQuality'
+import MbaLeadProfile from '../components/mbaSales/MbaLeadProfile'
 import { apiPath, filtersToParams, parseFilters, selectView, todayInBrazil } from '../components/mbaSales/mbaSalesModel'
 import '../components/mbaSales/mbaSales.css'
 
@@ -63,6 +64,7 @@ export default function MbaSalesPage() {
         {view.person ? ` · ${view.person.name}` : team ? ' · Time inteiro' : ' · Seus números'}</p>
       {Object.values(data.status).some(status => status !== 'complete') && <p className="notice">Parte dos números está incompleta neste período. Os cartões marcados e o “Como contamos” explicam o quê.</p>}
       <MbaSalesOverview metrics={view.metrics} daily={view.daily} status={data.status} minimum={view.person || !team ? 10 : 20} today={today} />
+      <MbaLeadProfile profile={view.metrics.leadProfile} />
       {data.people.length > 0 && <MbaSalesTeam data={data} />}
       <MbaSalesQuality data={data} />
     </>}

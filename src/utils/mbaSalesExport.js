@@ -1,6 +1,6 @@
 // Excel/CSV/PDF export of the Painel de vendas MBA (team view only). Aggregates only: no lead data
 // reaches this screen, so none can reach the file.
-import { funnelSteps, hasActivity, meetingOutcome, selectView } from '../components/mbaSales/mbaSalesModel.js'
+import { funnelSteps, hasActivity, meetingOutcome, PROFILE_INCOME, PROFILE_INVESTMENT, profileConversion, rate, selectView } from '../components/mbaSales/mbaSalesModel.js'
 const day = value => new Date(`${value}T12:00:00Z`).toLocaleDateString('pt-BR', { timeZone: 'UTC' })
 const value = n => Number.isSafeInteger(n) ? n : null
 const reais = cents => Number.isSafeInteger(cents) ? cents / 100 : null
@@ -27,10 +27,29 @@ function indicators(m) {
   ]
 }
 
+function profileSheets(scopes) {
+  const headers = ['Leads', '% da base', 'Leads com contato efetivo', 'Leads com agendamento', 'Leads com reunião realizada', 'Leads com venda',
+    'Conversão em vendas', 'Reuniões realizadas', 'No-shows confirmados', 'Taxa de no-show', 'Reuniões sem desfecho', 'Qualidade do perfil']
+  const status = profile => !profile ? 'Indisponível' : profile.status === 'partial' ? 'Parcial' : 'Completo'
+  const values = (row, profile) => [row.leads, rate(row.leads, profile.total.leads, 1).text, row.contacted, row.scheduled, row.held, row.won,
+    profileConversion(row.won, row.leads), row.meetingsHeld, row.meetingsNoShow, profileConversion(row.meetingsNoShow, row.meetingsHeld + row.meetingsNoShow), row.meetingsWithoutOutcome, status(profile)]
+  const labels = { income: new Map(PROFILE_INCOME), investment: new Map(PROFILE_INVESTMENT) }
+  return [
+    { name: 'Perfil - cobertura', headers: ['Escopo', 'Qualidade do perfil', 'Leads na base', 'Renda líquida com faixa identificada', 'Orçamento com faixa identificada', 'Ambas as faixas identificadas', 'Leads com respostas sem data', 'Leads com respostas conflitantes'],
+      rows: scopes.map(({ name, profile }) => [name, status(profile), value(profile?.total.leads), ...['incomeKnown', 'investmentKnown', 'bothKnown', 'undatedLeads', 'conflictingLeads'].map(key => value(profile?.coverage[key]))]) },
+    ...[['income', 'Perfil - renda', 'Renda líquida mensal'], ['investment', 'Perfil - orçamento', 'Orçamento mensal para a pós']].map(([key, name, label]) => ({ name, headers: ['Escopo', label, ...headers],
+      rows: scopes.flatMap(({ name: scope, profile }) => profile ? profile[key].map(row => [scope, labels[key].get(row.band) ?? 'Não informado', ...values(row, profile)]) : []) })),
+    { name: 'Perfil - cruzamento', headers: ['Escopo', 'Renda líquida mensal', 'Orçamento mensal para a pós', ...headers],
+      rows: scopes.flatMap(({ name, profile }) => profile ? profile.cross.map(row => [name, labels.income.get(row.incomeBand) ?? 'Não informado', labels.investment.get(row.investmentBand) ?? 'Não informado', ...values(row, profile)]) : []) },
+  ]
+}
+
 export function buildMbaSalesReport(data, filters) {
   const names = data.pipelines.filter(p => !filters.pipelines || filters.pipelines.includes(p.id)).map(p => p.name).join(', ')
   const view = selectView(data, filters.person)
   const people = view.person ? [view.person] : [...data.people, ...(hasActivity(data.unassigned) ? [{ name: 'Sem responsável', metrics: data.unassigned }] : [])]
+  const profileScopes = [{ name: view.person?.name ?? (data.view === 'own' ? 'Seus números' : 'Time inteiro'), profile: view.metrics.leadProfile },
+    ...(!view.person && data.view === 'team' ? people.map(p => ({ name: p.name, profile: p.metrics.leadProfile })) : [])]
   return {
     title: 'Painel de vendas MBA', filename: `vendas-mba-${filters.from}-${filters.to}`,
     context: [
@@ -42,6 +61,9 @@ export function buildMbaSalesReport(data, filters) {
       ['No-show', 'Ausências confirmadas ÷ (presenças + ausências confirmadas). Canceladas, futuras e sem desfecho ficam fora.'],
       ['Desfechos de reuniões', 'Desfechos registrados na agenda ou nas etapas Realizada/No-show do CRM; por data da reunião. Sem confirmação indica reuniões passadas sem nenhum desfecho registrado; contagens parciais preservam os resultados confirmados e informam as pendências. Gravação, proposta ou venda não comprovam presença.'],
       ['Datas das reuniões', 'Agendadas: criação no período, exceto canceladas; ainda não encerradas: desse grupo. Realizadas, no-shows, canceladas e passadas sem desfecho: data da reunião. Os recortes não formam uma soma.'],
+      ['Perfil dos leads', 'Renda líquida mensal declarada e orçamento mensal para a pós-graduação. Sem ganhos/Não posso investir são respostas informadas; Outra resposta não tem faixa identificada; Não informado indica ausência ou conflito.'],
+      ['Base do perfil', 'Leads novos do período, sem importações, testes ou arquivados; cada lead aparece uma vez, atribuído ao responsável na primeira entrada. Usa a última resposta conhecida até o período escolhido; registros antigos sem data são sinalizados.'],
+      ['Conversões do perfil', 'Contatos, agendamentos, realizadas e vendas contam leads únicos. Conversão em vendas = leads com venda / leads da faixa. No-show conta reuniões: ausências / (presenças + ausências confirmadas), excluindo pendências. Abaixo de 10, contagem com aviso de amostra pequena; base zero sem taxa.'],
       ['Gerado em', new Date(data.generatedAt).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })],
     ],
     sheets: [
@@ -50,6 +72,7 @@ export function buildMbaSalesReport(data, filters) {
         rows: indicators(view.metrics).map(([label], index) => [label, ...people.map(p => indicators(p.metrics)[index][1])]) },
       { name: 'Por dia', headers: ['Data', 'Leads recebidos', 'Leads com tentativa', 'Leads com contato efetivo', 'Ligações 3C', 'Reuniões agendadas', 'Reuniões realizadas (confirmadas)', 'No-shows (confirmados)', 'Vendas'],
         rows: view.daily.map(d => [day(d.date), d.leadsReceived, value(d.leadsAttempted), d.leadsContacted, d.callsAttempted, d.meetingsScheduled, d.meetingsHeld, d.noShows, d.salesWon]) },
+      ...profileSheets(profileScopes),
     ],
   }
 }

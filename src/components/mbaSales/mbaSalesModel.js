@@ -66,6 +66,17 @@ export function rate(numerator, denominator, minimum = 20) {
 export const noShowRate = (meetings, minimum) => meetings ? rate(meetings.noShow, meetings.noShow + meetings.held, minimum) : { text: '—', small: false }
 export const cohortRate = (cohort, key, minimum) => rate(cohort?.conversions?.[key]?.converted, cohort?.conversions?.[key]?.eligible, minimum)
 
+export const PROFILE_INCOME = [['none', 'Sem ganhos no momento'], ['1_2k', 'R$ 1 mil a R$ 2 mil'], ['3_5k', 'R$ 3 mil a R$ 5 mil'],
+  ['6_8k', 'R$ 6 mil a R$ 8 mil'], ['9k_plus', 'Acima de R$ 9 mil'], ['other', 'Outra resposta'], ['unknown', 'Não informado']]
+export const PROFILE_INVESTMENT = [['none', 'Não posso investir'], ['500_700', 'R$ 500 a R$ 700'], ['800_1000', 'R$ 800 a R$ 1.000'],
+  ['1100_1500', 'R$ 1.100 a R$ 1.500'], ['other', 'Outra resposta'], ['unknown', 'Não informado']]
+export function profileConversion(numerator, denominator) {
+  if (![numerator, denominator].every(n => Number.isSafeInteger(n) && n >= 0) || numerator > denominator) return 'Não informado'
+  if (!denominator) return '— · sem base'
+  const result = rate(numerator, denominator, 10)
+  return result.small ? `${result.text} · amostra pequena` : `${result.text} (${count(numerator)} de ${count(denominator)})`
+}
+
 export function meetingOutcome(meetings, key) {
   const unconfirmed = meetings?.held === 0 && meetings?.noShow === 0 && meetings?.withoutOutcome > 0
   const raw = meetings?.[key]
