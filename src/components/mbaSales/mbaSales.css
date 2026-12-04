@@ -25,5 +25,23 @@
 .mba-method dl { display: grid; gap: 10px; margin: 14px 0; }
 .mba-method dt { font-weight: 600; font-size: 13px; }
 .mba-method dd, .mba-method p { margin: 4px 0 0; color: var(--muted); font-size: 13px; line-height: 1.6; }
+.mba-profile { min-width: 0; }
+.mba-profile h2 { font-size: 18px; }
+.mba-profile h3 { font-size: 15px; margin: 0 0 10px; }
+.mba-profile > p, .mba-profile-cross-heading p { color: var(--muted); font-size: 13px; line-height: 1.6; margin: 6px 0 16px; }
+.mba-profile-base strong { color: var(--text); }
+.mba-profile-coverage { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 16px 0; }
+.mba-profile-coverage small { color: var(--muted); font-size: 12px; }
+.mba-profile-distribution { margin: 24px 0; }
+.mba-profile .data-table { min-width: 1050px; }
+.mba-profile td small { display: block; color: var(--muted); font-size: 11px; margin-top: 4px; }
+.mba-profile tbody th { color: var(--text); font-weight: 600; }
+.mba-profile .data-table td, .mba-profile .data-table th { white-space: normal; }
+.mba-profile-cross-heading { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; align-items: center; }
+.mba-profile-cross-heading label { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--muted); }
+.mba-profile-cross-heading select { min-height: 40px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; color: var(--text); background: var(--surface); }
+.mba-profile-matrix td { min-width: 140px; font-variant-numeric: tabular-nums; }
+.mba-profile-matrix td strong { font-size: 12px; font-weight: 600; }
+.mba-profile .table-responsive:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (max-width: 1150px) { .mba-charts { grid-template-columns: 1fr; } }
-@media (max-width: 560px) { .mba-filters fieldset { flex: 1 1 100%; } .mba-filters fieldset label { flex-basis: auto; } .mba-funnel li { grid-template-columns: 1fr auto; } .mba-funnel li .mba-bar { grid-column: 1 / -1; grid-row: 2; } }
+@media (max-width: 560px) { .mba-filters fieldset { flex: 1 1 100%; } .mba-filters fieldset label { flex-basis: auto; } .mba-funnel li { grid-template-columns: 1fr auto; } .mba-funnel li .mba-bar { grid-column: 1 / -1; grid-row: 2; } .mba-profile-coverage { grid-template-columns: 1fr; } }

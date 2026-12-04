@@ -25,7 +25,7 @@ export default function MbaSalesQuality({ data }) {
     </section>}
     <details className="surface-panel mba-method">
       <summary>Como contamos</summary>
-      <dl>{Object.entries(data.definitions || {}).map(([key, text]) => <div key={key}><dt>{{ leadsReceived: 'Leads recebidos', leadsAttempted: 'Tentativa humana', leadsContacted: 'Contato efetivo', calls: 'Ligações 3C', meetings: 'Reuniões e no-show', sales: 'Vendas', cohort: 'Coorte de oportunidades' }[key] ?? key}</dt><dd>{text}</dd></div>)}</dl>
+      <dl>{Object.entries(data.definitions || {}).map(([key, text]) => <div key={key}><dt>{{ leadsReceived: 'Leads recebidos', leadsAttempted: 'Tentativa humana', leadsContacted: 'Contato efetivo', calls: 'Ligações 3C', meetings: 'Reuniões e no-show', sales: 'Vendas', cohort: 'Coorte de oportunidades', leadProfile: 'Perfil e conversão dos leads' }[key] ?? key}</dt><dd>{text}</dd></div>)}</dl>
       {data.mapping?.byPipeline.map(p => <p key={p.pipelineId}><strong>{data.pipelines.find(item => item.id === p.pipelineId)?.name ?? 'Funil'}:</strong> {p.stages.filter(s => s.active).map(s => `${s.name} → ${SEMANTIC[s.semantic] ?? s.semantic}`).join(' · ')}</p>)}
       <p>Fontes: 3C para ligações; CRM DevClub para oportunidades, agenda e vendas ganhas. Gerado às {time(data.generatedAt)}; esta tela guarda a consulta por até 1 minuto (5 minutos para períodos fechados).
         {coverage?.callsLinkedShare !== null && coverage?.callsLinkedShare !== undefined ? ` ${Math.round(coverage.callsLinkedShare * 100)}% das ligações têm vínculo com um lead.` : ''}
